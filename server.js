@@ -141,8 +141,14 @@ function resolveMeegleEntry() {
   return null
 }
 
-/** 执行 meegle CLI。拿不到入口脚本就直接报错，绝不退回 .cmd + shell —— 见下方注释 */
-async function runMeegle(args, timeoutMs = 90000) {
+/**
+ * 执行 meegle CLI。拿不到入口脚本就直接报错，绝不退回 .cmd + shell —— 见下方注释。
+ *
+ * opts.acceptStdoutOnFailure：CLI 把「未登录」这类业务失败的完整 JSON 写到 stdout，
+ * 同时返回非零退出码（实测 no local token 时 exit=1、stdout 有结构、stderr 为空）。
+ * 此时应当把 stdout 交给调用方自己按字段判定，而不是当进程失败抛掉。
+ */
+async function runMeegle(args, timeoutMs = 90000, opts = {}) {
   const entry = resolveMeegleEntry()
   // 拿不到入口脚本时**不退回** meegle.cmd + shell:true：shell 模式下 Node 不转义参数，
   // 而 MQL/项目KEY 都来自请求体，一个 `&`、`|` 或 `%VAR%` 就能拼出任意命令。
@@ -168,8 +174,12 @@ async function runMeegle(args, timeoutMs = 90000) {
     if (err.killed || err.signal === 'SIGTERM') {
       throw { code: 'MEEGLE_TIMEOUT', message: `meegle 调用超时（${timeoutMs}ms）` }
     }
-    const stderr = String(err.stderr || err.message || '')
-    throw { code: 'MEEGLE_QUERY_FAILED', message: extractMeegleError(stderr) || 'meegle 调用失败' }
+    // 只读 stderr 会退化成 Node 的 "Command failed: <命令>" —— 未登录时 stderr 恰为空，
+    // 于是页面上只剩一句毫无信息量的命令回显（新机器上实际踩到）。这里改按「stdout → stderr」
+    // 顺序挖原因：stdout 里的 reason 字段（no local token 等）才是用户能据以自救的信息。
+    if (opts.acceptStdoutOnFailure && String(err.stdout || '').trim()) return err.stdout
+    const detail = extractMeegleError(err.stderr) || extractMeegleError(err.stdout)
+    throw { code: 'MEEGLE_QUERY_FAILED', message: detail || 'meegle 调用失败' }
   }
 }
 
@@ -210,8 +220,8 @@ function extractMeegleError(raw) {
   return (line || text).slice(0, 400)
 }
 
-async function meegleJson(args) {
-  const out = await runMeegle([...args, '--format', 'json'])
+async function meegleJson(args, opts) {
+  const out = await runMeegle([...args, '--format', 'json'], undefined, opts)
   const data = safeJsonParse(out)
   if (data === null) throw { code: 'MEEGLE_QUERY_FAILED', message: '飞书项目返回内容无法解析为 JSON' }
   // CLI 把业务失败也包在正常退出里，必须看 err_msg / error 字段
@@ -245,7 +255,9 @@ async function meegleStatusOptions(projectKey, typeApiName) {
 }
 
 async function meegleStatus() {
-  const data = await meegleJson(['auth', 'status'])
+  // 未登录时 CLI 退出码为 1，但 stdout 的 JSON 结构完整（authenticated / reason），
+  // 所以按字段判定登录态，不靠退出码 —— 否则「未登录」会被误报成「飞书项目不可用」。
+  const data = await meegleJson(['auth', 'status'], { acceptStdoutOnFailure: true })
   return data
 }
 
