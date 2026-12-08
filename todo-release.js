@@ -111,6 +111,8 @@ createApp({
 
       // ↓↓↓ v2 新增：飞书项目同步 ↓↓↓
       meegleStatus: { authenticated: null, host: '', error: '' },
+      // 飞书项目连不上时弹出自助指引（details 见 openMeegleHelp）；关掉后同一原因不重复弹
+      meegleHelp: { visible: false, kind: 'login', detail: '', dismissed: '' },
       meegleConfig: {
         projectKey: '', simpleName: '', spaceName: '',
         typeApiNames: [],
@@ -1870,6 +1872,43 @@ createApp({
       toast(`已挂上 ${s.project} · ${s.branch}`)
     }
 
+    /**
+     * 飞书项目连不上时的自助指引。
+     *
+     * 起因是同事新电脑上的真实报错：meegle CLI 未登录时退出码为 1、stderr 为空，
+     * 引擎旧版只把 stderr 往外抛，页面上只剩一句
+     * `Command failed: ...\meegle.js auth status --format json` —— 既没说是没装、没登录
+     * 还是 token 过期，也没告诉人该敲什么。这里按「缺什么」把原因归成三类，
+     * 让弹窗能给出可以直接照着做的命令，而不是让人回头翻使用说明。
+     *
+     * kind 判定宁可粗也不能错：认不出来就走 other，把原始报错原样显示出来，
+     * 绝不猜一个可能更误导用户的结论。
+     */
+    function meegleHelpKind(detail) {
+      const text = String(detail || '')
+      if (/no local token|未登录|not logged in|unauthor|token/i.test(text)) return 'login'
+      if (/未找到 meegle CLI|MEEGLE_CLI_MISSING|ENOENT|不是内部或外部命令/i.test(text)) return 'cli-missing'
+      return 'other'
+    }
+
+    /** 同一原因只弹一次：用户关掉之后继续操作时不该被反复打断 */
+    function openMeegleHelp(detail) {
+      const text = String(detail || '')
+      if (state.meegleHelp.visible) return
+      if (text && text === state.meegleHelp.dismissed) return
+      state.meegleHelp = { visible: true, kind: meegleHelpKind(text), detail: text, dismissed: state.meegleHelp.dismissed }
+    }
+
+    function closeMeegleHelp() {
+      state.meegleHelp = { ...state.meegleHelp, visible: false, dismissed: state.meegleHelp.detail || '' }
+    }
+
+    /** status 接口的 reason 比 error 更具体（如 no local token），优先用它判定 */
+    function meegleStatusDetail(st) {
+      const s = st || state.meegleStatus || {}
+      return s.reason || s.error || ''
+    }
+
     async function loadMeegleStatus() {
       try {
         const res = await fetch(apiUrl('/api/meegle/status'))
@@ -1956,9 +1995,8 @@ createApp({
       if (!st.authenticated) {
         // 不写 --host：各版本 CLI 对参数的接受程度不一致，同事那一版会把 host 当成命令，
         // 报 unknown command "project" for "meegle"。让 CLI 自己交互式选空间最稳。
-        toast(st.error
-          ? '飞书项目不可用：' + st.error
-          : '未登录飞书项目，请在终端执行 meegle auth login（不带参数，按提示选 ' + (st.host || 'project.feishu.cn') + '）')
+        // 这里弹指引而不是只 toast：toast 一闪就没，用户回头找不着要敲的命令。
+        openMeegleHelp(meegleStatusDetail(st))
         return
       }
       // 类型元数据必须先拿到：MQL 的表名用的是 typeKey，而除了 story 之外的
@@ -2514,6 +2552,8 @@ createApp({
       openSyncSettings, openSyncDialog, selectSpace, toggleType, saveSyncSettings, loadTypes,
       fetchMeegleItems, toggleSyncRow, selectAllNew, applySync, matchesOf, pickPrimaryMatches,
       setExcludeStatuses,
+      // v2：飞书项目连不上时的自助指引（未登录 / 没装 CLI）
+      openMeegleHelp, closeMeegleHelp, meegleStatusDetail,
       // Aliases for template
       searchQuery: computed({ get: () => state.searchQuery, set: v => { state.searchQuery = v.toLowerCase() } }),
       sortMode: computed(() => state.sortMode),
@@ -2574,6 +2614,7 @@ createApp({
       // v2 飞书同步别名
       meegleConfig: computed(() => state.meegleConfig),
       meegleStatus: computed(() => state.meegleStatus),
+      meegleHelp: computed(() => state.meegleHelp),
       syncSettings: computed(() => state.syncSettings),
       syncDialog: computed(() => state.syncDialog),
       backupDialog: computed(() => state.backupDialog),

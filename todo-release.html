@@ -642,11 +642,50 @@
   <div v-if="ctxMenu.item?.notes" class="branch-ctx-item danger" @click="ctxClearNote">🗑️ 清除备注</div>
 </div>
 
-<!-- Project dropdown -->
+
 <div v-if="projDropdown.visible" class="project-dropdown" :style="{left:projDropdown.x+'px',top:projDropdown.y+'px',width:projDropdown.w+'px'}">
   <div v-if="projDropdown.filtered.length" v-for="item in projDropdown.filtered" :key="item.name" class="project-dropdown-item" :class="{selected:item.selected}" @click="selectProjDropdown(item)">{{item.name}}</div>
   <div v-else class="project-dropdown-item" style="color:var(--text-muted)">无匹配项目</div>
 </div>
+<!-- 飞书项目连不上时的自助指引。
+     触发点：点「同步飞书项目」时检测到未登录/CLI 不可用，或同步设置里点「怎么解决」。
+     目的：把 `Command failed: ...meegle.js auth status` 这类只有命令回显的报错，翻译成能照着敲的步骤。 -->
+<div class="dialog-overlay" v-if="meegleHelp.visible" style="display:flex;z-index:1200" @click.self="closeMeegleHelp">
+  <div class="confirm-box meegle-help-box">
+    <div class="confirm-icon">🔑</div>
+    <div class="confirm-title">飞书项目连不上，按下面几步处理</div>
+    <div class="meegle-help-detail" v-if="meegleHelp.detail">当前错误：{{ meegleHelp.detail }}</div>
+
+    <template v-if="meegleHelp.kind === 'cli-missing'">
+      <ol class="meegle-help-steps">
+        <li>还没安装飞书项目 CLI。<kbd>Win</kbd> 键搜 <b>PowerShell</b> 打开终端，执行：<code>npm i -g @lark-project/meegle</code></li>
+        <li>装完执行 <code>meegle auth login</code>（<b>不要加 <code>--host</code></b>），回车后选 <code>project.feishu.cn</code>。</li>
+        <li>回来刷新页面（F5），再点「同步飞书项目」。</li>
+      </ol>
+    </template>
+
+    <template v-else>
+      <ol class="meegle-help-steps">
+        <li><kbd>Win</kbd> 键搜 <b>PowerShell</b> 打开终端，执行：<code>meegle auth login</code></li>
+        <li>按提示选 <code>project.feishu.cn</code> —— <b>不要加 <code>--host</code></b>，部分版本会把 host 当成命令，报 <code>unknown command "project"</code>。</li>
+        <li>确认登录成功：<code>meegle auth status</code>，看到 <code>"authenticated": true</code> 即可。</li>
+        <li>回来刷新页面（F5），再点「同步飞书项目」。</li>
+      </ol>
+    </template>
+
+    <div class="meegle-help-note">
+      token 会过期，掉登录重跑一次 <code>meegle auth login</code> 即可，不用重装。
+      上面若报 <code>unknown command</code>，是 CLI 版本旧：<code>npm i -g @lark-project/meegle@latest</code>。
+      不装 CLI 也能用「刷新分支索引」等本地功能，只是不能从飞书拉需求。
+    </div>
+
+    <div class="confirm-btns">
+      <button class="btn btn-outline btn-sm" @click="copyText(meegleHelp.kind === 'cli-missing' ? 'npm i -g @lark-project/meegle && meegle auth login' : 'meegle auth login')">复制命令</button>
+      <button class="btn btn-primary btn-sm" @click="closeMeegleHelp">知道了</button>
+    </div>
+  </div>
+</div>
+
 <!-- v2: 同步设置 -->
 <div class="dialog-overlay" :style="{display:syncSettings.visible?'flex':'none'}" @click.self="syncSettings.visible=false">
   <div class="sync-box">
@@ -661,8 +700,10 @@
       <div class="sync-status" :class="{warn: meegleStatus.authenticated === false}">
         <template v-if="meegleStatus.authenticated === null">飞书项目：正在检测登录状态…</template>
         <template v-else-if="meegleStatus.authenticated">飞书项目：已登录（{{meegleStatus.host || '未知空间'}}）</template>
-        <template v-else-if="meegleStatus.error">飞书项目不可用：{{meegleStatus.error}}</template>
-        <template v-else>飞书项目：未登录 —— 在终端执行 <code>meegle auth login</code>（不带参数，按提示选择空间），完成后重开本窗口</template>
+        <template v-else>
+          飞书项目：{{ meegleStatus.reason ? '不可用（' + meegleStatus.reason + '）' : '未登录' }} ——
+          <button type="button" class="sync-help-link" @click="openMeegleHelp(meegleStatusDetail(meegleStatus))">怎么解决</button>
+        </template>
       </div>
       <div class="sync-field">
         <label>空间</label>
@@ -779,6 +820,7 @@
 
 </div>
 </div>
+
 <script src="./vue.global.js"></script>
 <script src="./todo-release.js"></script>
 </body>

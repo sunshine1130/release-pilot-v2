@@ -213,10 +213,14 @@ function extractMeegleError(raw) {
     if (typeof e === 'string' && e) return e
     if (e && typeof e === 'object') return e.message || e.code || JSON.stringify(e)
   }
+  // meegle CLI 失败时会先往 stderr 打一段 telemetry 说明（"Meegle CLI reports failed-command
+  // diagnostics …"/"Details: https://github.com/larksuite/meegle-cli…"），那是上报策略，不是故障原因。
+  // 不过滤会把这段英文当成错误显示在「飞书项目同步设置」的红框里，用户以为这就是问题本身。
+  const NOISE = /Meegle CLI reports failed-command diagnostics|Disable reporting and clear pending local diagnostics|^Details: https:\/\/github\.com\/larksuite\/meegle-cli/
   const line = text
     .split('\n')
     .map(l => l.trim())
-    .find(l => l && l !== '{' && l !== '}' && l !== '[' && l !== ']')
+    .find(l => l && l !== '{' && l !== '}' && l !== '[' && l !== ']' && !NOISE.test(l))
   return (line || text).slice(0, 400)
 }
 

@@ -310,6 +310,15 @@ details[open] summary::after { content:'−'; }
         <li>已导入需求会标记且不能重复勾选；预览不会默认替你选中需求。</li>
         <li>点「导入选中 N 条」，新需求进入「新建」，不会覆盖本地已有需求。</li>
       </ol>
+      <h3>飞书项目连不上怎么办</h3>
+      <p>点「同步飞书项目」时若检测到没登录或没装 CLI，页面会直接弹出「先修好哪一步」的指引弹窗（同步设置里也有「怎么解决」入口），照着敲命令即可。三种情况：</p>
+      <div class="table-wrap"><table>
+        <tr><th>页面提示 / 现象</th><th>原因</th><th>处理</th></tr>
+        <tr><td>不可用（no local token）</td><td>CLI 没登录，或 token 过期（约 2 小时）</td><td><code>meegle auth login</code>，选 <code>project.feishu.cn</code></td></tr>
+        <tr><td>未找到 meegle CLI</td><td>这台机器还没装 CLI</td><td><code>npm i -g @lark-project/meegle</code> 后再登录</td></tr>
+        <tr><td><code>unknown command "project"</code></td><td>加 <code>--host</code> 或 CLI 版本旧</td><td>去掉 <code>--host</code>；仍报则 <code>npm i -g @lark-project/meegle@latest</code></td></tr>
+      </table></div>
+      <div class="note">旧版引擎在未登录时只显示 <code>Command failed: ...meegle.js auth status --format json</code>，看不出是没装还是没登录。遇到这句话先按上表第一条处理；更新到带指引弹窗的版本后，会直接告诉你缺什么。<b>token 过期只需重新登录，不用重装 CLI。</b></div>
     </section>
 
     <section class="doc-section" id="backup">
@@ -351,6 +360,7 @@ details[open] summary::after { content:'−'; }
         <details><summary>发版中发现需求信息填错了，能直接编辑吗？</summary><div class="qa-answer">发版中和已发版不允许直接编辑。先「恢复待发版」，修改后重新开始发版；恢复待发版会清除原发版时间。</div></details>
         <details><summary>没有配置本地路径，哪些功能还能用？</summary><div class="qa-answer">只要配置了 MR 地址，仍可使用 NB、MR 和远端当天分支检测。本地提交反查、影响面、自动匹配和未登记分支需要本地路径。</div></details>
         <details><summary>飞书未登录会影响发版吗？</summary><div class="qa-answer">只影响从飞书拉取需求。手工维护需求、分支查询、上线分支检测、NB / MR 和备份都可继续使用。</div></details>
+        <details><summary>提示「Command failed: ...meegle.js auth status」是什么原因？</summary><div class="qa-answer">飞书项目 CLI 没登录（token 过期也算）。在终端执行 <code>meegle auth login</code>，<b>不要加 <code>--host</code></b>，回车后选 <code>project.feishu.cn</code>，再用 <code>meegle auth status</code> 确认 <code>"authenticated": true</code>，刷新页面即可。这句话是旧版引擎丢了真实原因后剩下的命令回显；带指引弹窗的版本会直接说明是「未登录」还是「没装 CLI」。</div></details>
         <details><summary>页面需求突然变成 0 条，是数据被删了吗？</summary><div class="qa-answer">先检查地址是否从 localhost 改成 127.0.0.1，或端口从 1949 变成其他端口；这两种情况都会读到另一份浏览器数据。再检查是否加载了同目录 toDo.json，以及是否有可恢复的备份。</div></details>
         <details><summary>导入 JSON 前要注意什么？</summary><div class="qa-answer">导入是整体覆盖，不是追加合并。先点「备份」留底，再导入。若只是增加需求，建议使用飞书同步或手工新增，不要用导入代替。</div></details>
         <details><summary>检测失败和未建立有什么区别？</summary><div class="qa-answer">「未建立」是查询成功但远端没有该分支；「检测失败」是仓库地址、网络或凭据导致查询没完成。检测失败时不能直接判断分支不存在，应按错误提示处理后重试。</div></details>

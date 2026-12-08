@@ -143,3 +143,4 @@ node scripts/v1-migrate-verify.mjs                          # v1→v2 迁移路�
 - **取远端分支名不会弹 GitLab 登录框**：优先用本地克隆自己的 `origin`（即你平时 `git fetch` 用的凭据），不拿 MR 链接去重新认证；引擎一律非交互，取不到就在界面上告警「远端分支列表未取到」——此时在对应克隆里执行一次 `git fetch` 再刷新；
 - **提交信息需带需求ID**（`feat(模块-需求ID): ...`）才能被反查识别；不符合规范时系统会退回按分支名匹配，并标注来源为「分支名（推断）」；
 - 索引结果有 10 分钟有效期：实测同一条分支两天内覆盖的需求就会变多。
+- **飞书项目报 `Command failed: ...meegle.js auth status --format json`**：CLI 没登录（token 约 2 小时过期也会这样）。终端执行 `meegle auth login`（**不加 `--host`**），按提示选 `project.feishu.cn`，再 `meegle auth status` 看到 `"authenticated": true` 即可，刷新页面重试。**只需重新登录，不用重装 CLI。** 这句话本身是旧版引擎丢掉了真实原因（CLI 未登录时 exit=1 且 stderr 为空、JSON 全在 stdout）后剩下的命令回显；现在检测到未登录/未装 CLI 会弹出带命令的指引弹窗，同步设置里也有「怎么解决」入口。详见[使用说明 · 飞书项目连不上怎么办](使用说明.html#sync)。

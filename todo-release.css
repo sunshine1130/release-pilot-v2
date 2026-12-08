@@ -1161,6 +1161,54 @@ input[data-role="syncProjectName"] {
   justify-content: center;
 }
 
+/* ===== 飞书项目连不上的自助指引 =====
+   内容是要照着敲的命令，所以左对齐、放宽宽度；沿用 confirm-box 的外壳，不另造弹窗。 */
+.meegle-help-box {
+  max-width: 560px;
+  text-align: left;
+}
+.meegle-help-box .confirm-icon { text-align: center; font-size: 36px; }
+.meegle-help-box .confirm-title { text-align: center; }
+.meegle-help-box .confirm-btns { margin-top: 18px; }
+.meegle-help-detail {
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg, #fff0f0);
+  color: var(--danger, #dc2626);
+  font: 11px var(--mono);
+  word-break: break-all;
+}
+.meegle-help-steps { margin: 0 0 12px; padding-left: 20px; color: var(--text); font-size: 13px; line-height: 1.9; }
+.meegle-help-steps li { margin-bottom: 6px; }
+.meegle-help-steps code, .meegle-help-note code {
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--raised, #f8fafc);
+  font: 11px var(--mono);
+  color: var(--accent, #2563eb);
+}
+.meegle-help-note {
+  padding: 9px 11px;
+  border-left: 3px solid var(--warning, #f59e0b);
+  border-radius: 6px;
+  background: var(--warning-bg, #fff5df);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.sync-help-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent, #2563eb);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.sync-help-link:hover { color: var(--accent-strong, #1d4ed8); }
+
 /* ===== Daily reminder modal ===== */
 .reminder-overlay {
   display: none;
